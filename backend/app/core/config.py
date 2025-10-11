@@ -18,6 +18,10 @@ class Settings(BaseSettings):
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "llama3"
     
+    # Gemini Configuration (fallback)
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-1.5-flash-latest"
+    
     # Security
     secret_key: str = "your-secret-key-change-in-production"
     algorithm: str = "HS256"

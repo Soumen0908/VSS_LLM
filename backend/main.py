@@ -54,7 +54,23 @@ async def root():
 
 @app.get("/health")
 async def health_check():
-    return {"status": "healthy", "service": "PromptPilot Backend"}
+    from app.providers.factory import llm_factory
+    
+    try:
+        provider = await llm_factory.get_provider()
+        provider_name = provider.get_provider_name()
+        return {
+            "status": "healthy", 
+            "service": "PromptPilot Backend",
+            "llm_provider": provider_name
+        }
+    except Exception as e:
+        return {
+            "status": "healthy", 
+            "service": "PromptPilot Backend",
+            "llm_provider": "none",
+            "llm_error": str(e)
+        }
 
 if __name__ == "__main__":
     uvicorn.run(

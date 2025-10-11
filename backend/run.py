@@ -37,6 +37,35 @@ def check_ollama():
         print("Make sure Ollama is running: ollama serve")
         return False
 
+def check_gemini():
+    """Check if Gemini API is available and configured"""
+    try:
+        from app.core.config import settings
+        
+        if not settings.gemini_api_key or settings.gemini_api_key == "your-gemini-api-key-here":
+            print("❌ Gemini API key not configured")
+            return False
+        
+        import google.generativeai as genai
+        genai.configure(api_key=settings.gemini_api_key)
+        
+        # Try to create a model instance
+        model = genai.GenerativeModel(settings.gemini_model)
+        
+        # Test with a simple call
+        test_response = model.generate_content("Hello")
+        if test_response and test_response.text:
+            print(f"✅ Gemini is available with {settings.gemini_model} model")
+            return True
+        else:
+            print("❌ Gemini test call failed")
+            return False
+            
+    except Exception as e:
+        print(f"❌ Cannot connect to Gemini: {e}")
+        print("Check your GEMINI_API_KEY in the .env file")
+        return False
+
 def check_mongodb():
     """Check if MongoDB is accessible"""
     try:
@@ -89,13 +118,29 @@ def main():
     
     mongodb_ok = check_mongodb()
     ollama_ok = check_ollama()
+    gemini_ok = check_gemini()
     
-    if not mongodb_ok or not ollama_ok:
-        print("\n❌ External services are not ready")
-        print("Please fix the issues above and try again")
+    # MongoDB is required, but we need at least one LLM provider
+    if not mongodb_ok:
+        print("\n❌ MongoDB is required but not available")
+        print("Please fix MongoDB connection and try again")
         sys.exit(1)
     
-    print("\n✅ All services are ready!")
+    if not ollama_ok and not gemini_ok:
+        print("\n❌ No LLM providers are available")
+        print("Please ensure either:")
+        print("  - Ollama is running with the required model, OR")
+        print("  - Gemini API key is configured in .env file")
+        sys.exit(1)
+    
+    # Show which providers are available
+    print(f"\n✅ Available LLM providers:")
+    if gemini_ok:
+        print("  🤖 Gemini (Primary)")
+    if ollama_ok:
+        print("  🦙 Ollama (Fallback)" if gemini_ok else "  🦙 Ollama (Primary)")
+    
+    print("\n✅ Services are ready!")
     print("\n🚀 Starting PromptPilot Backend...")
     print("API will be available at: http://localhost:8000")
     print("API docs will be available at: http://localhost:8000/docs")

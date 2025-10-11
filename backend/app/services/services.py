@@ -4,25 +4,17 @@ from typing import List, Dict, Any
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from langchain.memory import ConversationBufferMemory
-from langchain_community.llms import Ollama
 from langchain.schema import HumanMessage, AIMessage
 
 from app.core.config import settings
 from app.models.models import Chat, Commit, Message
 from app.schemas.schemas import ChatResponse, CommitResponse, FetchResponse, CommitHistoryResponse, CommitHistoryItem
+from app.providers.factory import llm_factory
 
 class ChatService:
     def __init__(self):
-        self.ollama_model = settings.ollama_model
-        self.ollama_base_url = settings.ollama_base_url
-        
-        # Initialize Ollama LLM
-        self.llm = Ollama(
-            model=self.ollama_model,
-            base_url=self.ollama_base_url,
-            temperature=0.7,
-            top_p=0.9,
-        )
+        # Use the LLM factory instead of direct Ollama
+        self.llm_factory = llm_factory
     
     async def ensure_chat_exists(self, chat_id: str, user_id: str, db: AsyncIOMotorDatabase):
         chat = await db.chats.find_one({"chatId": chat_id, "userId": user_id})
@@ -139,10 +131,11 @@ class ChatService:
     
     async def _get_ai_response(self, prompt: str) -> str:
         try:
-            response = self.llm.invoke(prompt)
+            response = await self.llm_factory.generate_response(prompt)
             return response.strip()
         except Exception as e:
-            return f"I apologize, but I encountered an error while processing your request: {str(e)}"
+            provider_name = self.llm_factory.get_current_provider_name()
+            return f"I apologize, but I encountered an error while processing your request with {provider_name}: {str(e)}"
 
 class CommitService:
     async def create_commit(
