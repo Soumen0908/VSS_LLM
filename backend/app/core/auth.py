@@ -1,36 +1,42 @@
 from datetime import datetime, timedelta
 from typing import Optional
+import hashlib
+import secrets
 from jose import JWTError, jwt
-from passlib.context import CryptContext
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from app.core.config import settings
 from app.db.database import get_database
 from app.models.models import User
 
-# Password hashing
-pwd_context = CryptContext(
-    schemes=["bcrypt"], 
-    deprecated="auto",
-    bcrypt__rounds=12,  # Explicit rounds for better compatibility
-)
-
 # Security
 security = HTTPBearer()
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     """Verify a password against its hash"""
-    # Truncate password if too long for bcrypt (72 bytes limit)
-    if len(plain_password.encode('utf-8')) > 72:
-        plain_password = plain_password.encode('utf-8')[:72].decode('utf-8', errors='ignore')
-    return pwd_context.verify(plain_password, hashed_password)
+    try:
+        # Split the stored hash into salt and hash
+        salt, stored_hash = hashed_password.split(':', 1)
+        # Hash the plain password with the same salt
+        password_hash = hashlib.pbkdf2_hmac('sha256', 
+                                          plain_password.encode('utf-8'), 
+                                          salt.encode('utf-8'), 
+                                          100000)
+        return secrets.compare_digest(password_hash.hex(), stored_hash)
+    except (ValueError, AttributeError):
+        return False
 
 def get_password_hash(password: str) -> str:
-    """Hash a password"""
-    # Truncate password if too long for bcrypt (72 bytes limit)
-    if len(password.encode('utf-8')) > 72:
-        password = password.encode('utf-8')[:72].decode('utf-8', errors='ignore')
-    return pwd_context.hash(password)
+    """Hash a password using PBKDF2"""
+    # Generate a random salt
+    salt = secrets.token_hex(16)
+    # Hash the password
+    password_hash = hashlib.pbkdf2_hmac('sha256', 
+                                      password.encode('utf-8'), 
+                                      salt.encode('utf-8'), 
+                                      100000)
+    # Return salt:hash format
+    return f"{salt}:{password_hash.hex()}"
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
     """Create JWT access token"""
