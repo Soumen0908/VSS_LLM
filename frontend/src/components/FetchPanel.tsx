@@ -56,17 +56,7 @@ const FetchPanel: React.FC<FetchPanelProps> = ({ onFetch, onBack, chatId = 'defa
     }
   };
 
-  const formatFullDate = (dateString: string) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', {
-      weekday: 'long',
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-  };
+
 
   return (
     <div className="h-screen bg-dark-bg flex flex-col">
